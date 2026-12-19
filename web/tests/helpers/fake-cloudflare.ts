@@ -179,7 +179,8 @@ export class FakeUpstream {
       }
       // 財報日曆的代號也是點的寫法；BRK.B 排在 11/03（日期本身只是測試資料）。
       if (p === "/api/calendar/earnings") return nasdaq({ rows: url.searchParams.get("date") === CALENDAR_BRK_DATE ? [{ symbol: "BRK.B", time: "time-pre-market" }] : [] });
-      if (p.endsWith("/earnings-date")) return nasdaq({ announcement: "Earnings announcement* for X: Nov 19, 2026", reportText: "derived from an algorithm" });
+      // 財報日要在未來：移除名單只清今天以後的事件，寫實際日期過期後 stress-watchlist 會失敗。
+      if (p.endsWith("/earnings-date")) return nasdaq({ announcement: "Earnings announcement* for X: Nov 19, 2099", reportText: "derived from an algorithm" });
       if (p.endsWith("/targetprice")) return nasdaq({ consensusOverview: { priceTarget: "$120", lowPriceTarget: "$90", highPriceTarget: "$150", buy: 10, hold: 3, sell: 1 } });
       if (p.endsWith("/earnings-forecast")) return nasdaq({ yearlyForecast: { rows: [{ fiscalEnd: "Dec 2026", consensusEPSForecast: "5.1", noOfEstimates: 20, up: 2, down: 1 }] } });
     }

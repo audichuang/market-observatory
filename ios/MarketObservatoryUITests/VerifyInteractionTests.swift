@@ -217,7 +217,6 @@ final class VerifyInteractionTests: XCTestCase {
     // B13：總覽的 ETF 與展望捷徑
     func test26_OverviewShortcuts() throws {
         let app = try signedIn()
-        // The shortcuts sit below the fold when 市場指標 is expanded, and List rows off screen are not in the tree.
         XCTAssertTrue(app.buttons["其他交易日"].waitForExistence(timeout: 15))
         let etfs = app.buttons["ETF 與定投試算"]
         reveal(app, etfs); snap("B13-shortcuts")
@@ -229,6 +228,11 @@ final class VerifyInteractionTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["下月展望"].waitForExistence(timeout: 15), "捷徑沒開到下月展望")
         snap("B13-outlook"); back(app)
         XCTAssertTrue(etfs.waitForExistence(timeout: 5))
+        // Largest type: shortcuts stack, and the compacted attribution rows still show every figure.
+        let large = try signedIn(arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        reveal(large, large.buttons["ETF 與定投試算"]); snap("B13-shortcuts-largest")
+        let nvda = large.buttons.matching(NSPredicate(format: "label BEGINSWITH 'NVDA、'")).firstMatch
+        reveal(large, nvda); large.swipeUp(); snap("B13-attribution-largest")
     }
 
     // C2、C3、C4、C6
@@ -888,6 +892,19 @@ final class VerifyInteractionTests: XCTestCase {
             // Product data lives in the same disclosure as the price details.
             let isin = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'ISIN：'")).firstMatch
             XCTAssertTrue(isin.exists, "展開後缺少產品資料")
+            if size == "normal" {
+                // Only the source line opens the issuer page; other product data must not.
+                reveal(app, isin).tap(); sleep(2)
+                XCTAssertEqual(app.state, .runningForeground, "點 ISIN 不應開來源")
+                // A tap on the row's text toggles the disclosure (same as before the merge); reopen it.
+                if !isin.exists { keepAboveTabBar(app, reveal(app, details)); details.tap() }
+                XCTAssertTrue(isin.waitForExistence(timeout: 5))
+                let source = app.descendants(matching: .any).matching(NSPredicate(format: "label == '出處：發行商頁面'")).firstMatch
+                reveal(app, source).tap()
+                XCTAssertTrue(app.wait(for: .runningBackground, timeout: 15), "點出處沒有開來源")
+                app.activate()
+                XCTAssertTrue(details.waitForExistence(timeout: 10))
+            }
             reveal(app, productNote); snap("F1-details-VOO-\(size)")
             note("F1-details-VOO-\(size)", texts(app))
             reveal(app, details, up: false).tap()

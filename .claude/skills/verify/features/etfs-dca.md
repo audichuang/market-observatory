@@ -22,7 +22,7 @@
 ## How to get to it (user POV)
 
 - 網頁：導覽列「ETF 與定投」→ `/etfs`（`/etfs?etf=IVV&years=2&monthly=5000`）；下方「定投試算（台幣）」「我的規劃」。
-- App：「更多 → ETF 與定投試算」，或總覽指數卡片區下方的「ETF 與定投試算」捷徑；右上「我的規劃」。
+- App：「更多 → ETF 與定投試算」，或總覽「市場指標」上方的「ETF 與定投試算」捷徑；右上「我的規劃」。
 
 ## Driving it with ego-browser / XCUITest
 

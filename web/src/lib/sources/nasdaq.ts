@@ -7,7 +7,16 @@ export const nasdaqSymbol = (s: string) => s.replace("-", ".");
 /** Nasdaq 回來的代號換回本站格式（財報日曆列的是 GEF.B 這種寫法）。 */
 export const fromNasdaqSymbol = (s: string) => s.replace(".", "-");
 
+// 2026-12-17 起 Nasdaq 對缺少瀏覽器標頭（Accept-Language 加 sec-* 這組）的請求直接斷線，Worker 回 520。
 const NASDAQ_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
+  "Accept-Language": "en-US,en;q=0.9",
+  "sec-ch-ua": '"Chromium";v="142", "Google Chrome";v="142", "Not_A Brand";v="99"',
+  "sec-ch-ua-mobile": "?0",
+  "sec-ch-ua-platform": '"macOS"',
+  "sec-fetch-dest": "empty",
+  "sec-fetch-mode": "cors",
+  "sec-fetch-site": "same-site",
   Accept: "application/json, text/plain, */*",
   Origin: "https://www.nasdaq.com",
   Referer: "https://www.nasdaq.com/",

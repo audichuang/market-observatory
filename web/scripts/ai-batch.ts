@@ -2,6 +2,7 @@
 //   node scripts/ai-batch.ts pull <translate|daily>   從正式站拿待辦，寫出 .ai-batch/<kind>/tasks.md（沒事做就印「沒有待辦」）
 //   （agent 讀 tasks.md，把每個任務的答案寫進 .ai-batch/<kind>/answers.json）
 //   node scripts/ai-batch.ts push <translate|daily>   把答案送回正式站驗證、寫進 D1
+// 回補：MO_AI_FROM＋MO_AI_TO（translate，published_at 起訖日）或 MO_AI_DATE（daily，交易日）會帶給伺服器；搭配 MO_AI_BATCH_DIR 用別的目錄，別蓋到排程的。
 // --check: daily only checks work (including pending translations); translate still writes the batch for Orca.
 // push exits with 3 for missing/rejected answers. Successful HTTP responses are saved as receipt.json.
 // 提示詞用 src/lib/news-ai.ts 的同一套（用語規則一致）；伺服器端見 src/server/ai-batch.ts、routes/api/admin/ai.ts。
@@ -88,10 +89,11 @@ const readArticle = (title: string, symbols: string[]) => article(title, symbols
 
 async function buildTasks(cookie: string): Promise<{ tasks: Task[]; unavailable: Unavailable[]; points: PointSource[]; snapshot?: BatchManifest["snapshot"] }> {
   if (kind === "translate") {
-    const { translate } = await api<{ translate: EnrichInput[] }>(cookie, "GET", "/api/admin/ai?kind=translate");
+    const range = process.env.MO_AI_FROM ? `&from=${process.env.MO_AI_FROM}&to=${process.env.MO_AI_TO}` : "";
+    const { translate } = await api<{ translate: EnrichInput[] }>(cookie, "GET", `/api/admin/ai?kind=translate${range}`);
     return { tasks: buildTranslateTasks(translate), unavailable: [], points: [] };
   }
-  const work = await api<DailyWork>(cookie, "GET", "/api/admin/ai?kind=daily");
+  const work = await api<DailyWork>(cookie, "GET", `/api/admin/ai?kind=daily${process.env.MO_AI_DATE ? `&date=${process.env.MO_AI_DATE}` : ""}`);
   const built = await buildDailyTasks(work, readArticle);
   const unconfirmedIds = new Map(work.digests.map((d) => [d.key, (d.unconfirmed ?? []).map((n) => n.id)]));
   if (work.market) unconfirmedIds.set("SPX", (work.market.unconfirmed ?? []).map((n) => n.id));

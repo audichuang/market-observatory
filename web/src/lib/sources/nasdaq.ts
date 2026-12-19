@@ -7,7 +7,7 @@ export const nasdaqSymbol = (s: string) => s.replace("-", ".");
 /** Nasdaq 回來的代號換回本站格式（財報日曆列的是 GEF.B 這種寫法）。 */
 export const fromNasdaqSymbol = (s: string) => s.replace(".", "-");
 
-// 直接打 Nasdaq 時（本機）要帶的瀏覽器標頭：缺 Accept-Language 加 sec-* 這組會被斷線。
+// 直接打 Nasdaq 時要帶的瀏覽器標頭：Node 等不改寫標頭的 client 缺 Accept-Language 加 sec-* 這組會被斷線。
 const NASDAQ_HEADERS = {
   "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
   "Accept-Language": "en-US,en;q=0.9",
@@ -37,7 +37,8 @@ let relay: NasdaqRelay | null = null;
 /**
  * 2026-12-17 起 Nasdaq 擋 Cloudflare Worker 發出的連線（Worker 的 fetch 會改寫 Connection／Accept-Encoding，
  * 標頭補不回來），所以有設定時改經 ttnas 上的 nasdaq-relay（repo 的 relay/）從家用 IP 轉送。
- * 每個 Worker 入口（crons/*.ts、middleware）在跑工作前呼叫；沒設定就直接打 Nasdaq（本機與測試）。
+ * 每個 Worker 入口（crons/*.ts、middleware）在跑工作前呼叫；沒設定就直接打 Nasdaq，只剩單元測試走這條：
+ * 本機 workerd 從家用 IP 直連一樣逾時，本機站要在 .env 設這兩個變數（URL 用區網 http://192.168.31.247:8794）。
  */
 export function setNasdaqRelay(env: { NASDAQ_RELAY_URL?: string; NASDAQ_RELAY_TOKEN?: string }) {
   relay = env.NASDAQ_RELAY_URL && env.NASDAQ_RELAY_TOKEN ? { url: env.NASDAQ_RELAY_URL.replace(/\/$/, ""), token: env.NASDAQ_RELAY_TOKEN } : null;

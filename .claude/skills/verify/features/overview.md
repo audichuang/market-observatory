@@ -22,8 +22,8 @@
 - `overview-foreground`（B11）：看最新日期時，距上次成功載入超過 10 分鐘，回前景重抓，畫面不變暗、工具列不被轉圈取代；看歷史日期時不自動切回最新。
 - `overview-stale`：看最新（沒有 `?date=`）且 `snapshot.tradeDate` < API `expectedClose` 時，網頁與 App 頂端出現「最新快照是 …，但 … 應該已收盤」橘色警告。`expectedClose` 是抓價排程（週一到週五 UTC 21:40）加 30 分緩衝跑完後才換成當天，收盤後到 UTC 22:10 之間不警告；資料來源頁的「落後」標記用同一個日期。
 - `overview-forecast-date`：下月展望卡片仍只在看最新日且有 forecast 時出現；「資料日」＝API `forecast.trade_date`，網頁用 `dateWithWeekday`、App 用 `Fmt.fullDate`。只有 `forecast.trade_date < snapshot.data.tradeDate` 時顯示橘色「待更新」與完整說明，分別標明最新收盤日及預測資料日，提醒展望頁即時試算的數字可能不同；卡片數字仍取已存的 forecast。
-- `overview-shortcuts`（B13）：App 總覽在指數卡片區與名單貢獻之間有兩列捷徑「ETF 與定投試算」「下月展望」，各自推入對應頁面，返回後回到總覽。`test26_OverviewShortcuts` 點兩者並留 `B13-*.png`；市場指標展開時捷徑在第一屏之外，要先捲到。
-- `overview-cold-start`（B14）：App 把最新一天的 `/api/v1/overview` 與 `/api/v1/me` 原始回應存在 Caches（檔名帶站台），冷啟動有 cookie 與快取時直接進分頁畫上次的內容，再背景更新；指定日期的回應不存，推播帶日期冷啟動不用快取。登出、任何 401 都清掉。離線冷啟動停在上次的內容加紅色連線失敗提示，不退回重試畫面。
+- `overview-shortcuts`（B13）：App 總覽在市場重點來源與「市場指標」之間有一列兩顆捷徑「ETF 與定投試算」「下月展望」（大字級上下排），各自推入對應頁面，返回後回到總覽。`test26_OverviewShortcuts` 點兩者並留 `B13-*.png`，再用最大字級截捷徑與名單列（`B13-shortcuts-largest`、`B13-attribution-largest`）。
+- `overview-cold-start`（B14）：App 把最新一天的 `/api/v1/overview` 與 `/api/v1/me` 原始回應存在 Caches（檔名帶站台），冷啟動有 cookie 與快取時直接進分頁畫上次的內容，再背景更新；指定日期的回應不存，推播帶日期冷啟動不用快取。登出、任何 401 都清掉。離線冷啟動停在上次的內容加紅色連線失敗提示，不退回重試畫面；載入失敗後回前景會立刻重試。
 - `overview-row-density`：名單貢獻每列的 AI 摘要收合時兩行，展開／收合只有列尾箭頭（狀態在 accessibilityValue），不另占一行。
 
 - `overview-periods-largest`（UX-02）：輔助字級每個期間的標籤與報酬上下排列；正負號、數值與 % 保持單行，不縮小字級。兩台跑 `VerifyInteractionTests/testUX02_LargestPeriodReturns`，實看 `UX-02-overview-largest-top.png` 與 `UX-02-periods-largest.png`。一般字級仍驗 `test02_Overview`。

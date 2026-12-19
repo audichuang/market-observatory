@@ -85,8 +85,10 @@ struct OverviewView: View {
             path.removeAll()
         }
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active, date == nil, let loadedAt,
-                  Date().timeIntervalSince(loadedAt) > refreshInterval else { return }
+            guard phase == .active, date == nil else { return }
+            // 上次載入失敗（例如離線冷啟動只有快取）：回前景就重試，不等十分鐘。
+            if case .failed = state { reload(reason: .foreground); return }
+            guard let loadedAt, Date().timeIntervalSince(loadedAt) > refreshInterval else { return }
             reload(reason: .foreground)
         }
         .onChange(of: session.watchlistRevision) { Task { await load() } }
@@ -167,6 +169,7 @@ struct OverviewView: View {
                         }
                         .accessibilityIdentifier("market-digest-sources")
                     }
+                    shortcuts
                     indicatorsToggle(s)
                     if showIndicators {
                         kpis(s)
@@ -174,11 +177,6 @@ struct OverviewView: View {
                     }
                 }
                 .cardRow()
-
-                Section {
-                    NavigationLink(value: Destination.etfs) { Label("ETF 與定投試算", systemImage: "chart.pie") }
-                    NavigationLink(value: Destination.outlook) { Label("下月展望", systemImage: "binoculars") }
-                }
 
                 attribution(s, restCount: o.restCount, digests: o.digests ?? [])
 
@@ -296,6 +294,28 @@ struct OverviewView: View {
     private func lastRunText(_ run: PriceRun?) -> String {
         guard let run else { return "沒有紀錄" }
         return "\(run.summary ?? "—")（\(Fmt.taipeiTime(run.finishedAt))）"
+    }
+
+    /// ETF 與展望的捷徑：一列兩顆，不把名單擠出第一屏；大字級上下排。
+    private var shortcuts: some View {
+        let layout = dts.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        return layout {
+            shortcut("ETF 與定投試算", "chart.pie", .etfs)
+            shortcut("下月展望", "binoculars", .outlook)
+        }
+    }
+
+    private func shortcut(_ title: String, _ icon: String, _ destination: Destination) -> some View {
+        Button { path.append(destination) } label: {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(dts.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14).padding(.horizontal, 8)
+                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// 市場指標預設收起，只露一行摘要；展開狀態會記住。

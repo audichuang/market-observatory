@@ -422,6 +422,7 @@ test("翻譯：只給最近還沒翻的；答案依序號寫回，格式不對�
   const { db, sql } = await seeded();
   const work = await translateWork(db, "2026-10-25");
   assert.deepEqual(work.map((w) => w.id).sort(), ["n1", "n2", "n3"], "超過 7 天的舊新聞不補");
+  assert.deepEqual((await translateWork(db, "2026-10-25", { from: "2026-01-01", to: "2026-01-31" })).map((w) => w.id), ["old"], "回補：指定區間只給那段的舊新聞");
   const ids = work.map((w) => w.id);
   const answer = { items: ids.map((id, i) => translated(i + 1, `中文 ${id}`, id === "n3" ? ["SPY"] : id === "n1" ? ["NVDA"] : [], id === "n3" ? "總經與市場" : "財報")) };
   const r = await importResults(db, { translate: [{ ids, answer }, { ids: ["n1"], answer: "胡言亂語" }] });
@@ -469,6 +470,11 @@ test("每日：重點只給 AI 判定重要的；公司重點與大盤各一份�
   assert.equal((sql.prepare("SELECT model FROM news_digests WHERE symbol = 'SPX'").get() as { model: string }).model, "claude-test");
   work = await dailyWork(db, today);
   assert.deepEqual([work.digests.length, work.market], [0, null], "寫過的公司與大盤不再給");
+  sql.prepare("DELETE FROM news_digests").run();
+  sql.prepare("UPDATE news SET points_zh = NULL").run();
+  work = await dailyWork(db, today, D2);
+  assert.deepEqual([work.date, work.points.length, work.digests.map((d) => d.key), work.market?.date], [D2, 0, ["NVDA"], D2], "回補：指定交易日給那天的重點，不給文章重點");
+  assert.equal((await dailyWork(db, today, "2026-01-02")).date, null, "回補：沒有快照的日期不給");
 });
 
 test("大盤那段：提示詞裡追蹤公司（含未逐家列出的）加上其他成分股，合計等於指數漲跌點數", async () => {

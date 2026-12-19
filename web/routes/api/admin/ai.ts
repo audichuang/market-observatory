@@ -6,12 +6,16 @@ import { dailyWork, importResults, translateWork } from "../../../src/server/ai-
 
 // 新聞 AI 排程（scripts/ai-batch.ts）用的兩個端點，只限站長（middleware/01.gate.ts 擋，這裡再檢查一次）：
 // GET ?kind=translate|daily 拿待辦；POST 送回 agent 的答案，驗證後寫進 D1。
+// 回補用：translate 加 from、to（published_at 起訖日），daily 加 date（交易日）。
+const isDate = (s: string | undefined): s is string => s !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(s);
 export const GET = defineHandler(async (c) => {
   if (!viewerOf(c)?.isOwner) return c.json({ error: "只有站長能執行" }, 403);
   const today = easternDate();
   const kind = c.req.query("kind");
-  if (kind === "translate") return c.json({ translate: await translateWork(c.env.DB, today) });
-  if (kind === "daily") return c.json(await dailyWork(c.env.DB, today));
+  const { from, to, date } = c.req.query();
+  if ([from, to, date].some((v) => v !== undefined && !isDate(v)) || (from === undefined) !== (to === undefined)) return c.json({ error: "from、to 要一起給，日期格式 YYYY-MM-DD" }, 400);
+  if (kind === "translate") return c.json({ translate: await translateWork(c.env.DB, today, isDate(from) && isDate(to) ? { from, to } : undefined) });
+  if (kind === "daily") return c.json(await dailyWork(c.env.DB, today, date));
   return c.json({ error: "kind 要是 translate 或 daily" }, 400);
 });
 

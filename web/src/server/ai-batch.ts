@@ -63,10 +63,11 @@ export interface MarketWork {
   unconfirmed?: { id: string; title: string; timing: "after-close" | "unknown" }[];
 }
 
-export async function translateWork(db: Db, today: string): Promise<EnrichInput[]> {
+/** range 只給回補用（排程停擺後補舊新聞）：指定 published_at 的起訖日，不給就是最近 TRANSLATE_DAYS 天。 */
+export async function translateWork(db: Db, today: string, range?: { from: string; to: string }): Promise<EnrichInput[]> {
   const rows = await db
-    .prepare(`SELECT ${COLS} FROM news WHERE ${TRANSLATE_WHERE} ORDER BY published_at DESC, fetched_at DESC LIMIT ?`)
-    .bind(addDays(today, -TRANSLATE_DAYS), TRANSLATE_LIMIT)
+    .prepare(`SELECT ${COLS} FROM news WHERE ${TRANSLATE_WHERE} AND published_at <= ? ORDER BY published_at DESC, fetched_at DESC LIMIT ?`)
+    .bind(range?.from ?? addDays(today, -TRANSLATE_DAYS), range?.to ?? "9999-12-31", TRANSLATE_LIMIT)
     .all<NewsRow>();
   return rows.results.map(toInput);
 }
@@ -98,8 +99,11 @@ export async function aiPipelineStatus(db: Db, now: Date = new Date()) {
   };
 }
 
-/** 每日的待辦：重要新聞的重點、最新交易日每家追蹤公司的重點（有新聞才寫）、大盤那段。已寫過的不再給。 */
-export async function dailyWork(db: Db, today: string): Promise<{
+/**
+ * 每日的待辦：重要新聞的重點、最新交易日每家追蹤公司的重點（有新聞才寫）、大盤那段。已寫過的不再給。
+ * tradeDate 只給回補用：改寫那個交易日的公司與大盤重點，不給文章重點（那是照今天往前幾天算的，會跟每日排程重複）。
+ */
+export async function dailyWork(db: Db, today: string, tradeDate?: string): Promise<{
   date: string | null;
   revision?: number;
   points: { id: string; title: string; url: string; summary: string | null; symbols: string[] }[];
@@ -115,12 +119,12 @@ export async function dailyWork(db: Db, today: string): Promise<{
     .bind(addDays(today, -POINTS_DAYS))
     .all<NewsRow>();
   // 重點只寫已經翻過、AI 判定真的在講追蹤公司（或大盤總經）的；選股、「我會買哪檔」這類投資觀點文不寫
-  const points = recent.results
+  const points = (tradeDate ? [] : recent.results)
     .filter((n) => n.points_zh === null && n.focus !== null && n.category !== "投資觀點" && isImportant(n, [...keys, "SPY"], tickers))
     .slice(0, POINTS_LIMIT)
     .map((n) => ({ id: n.id, title: n.title, url: n.url, summary: n.summary, symbols: n.symbols.split(",") }));
 
-  const snap = await getSnapshot(db);
+  const snap = await getSnapshot(db, tradeDate);
   if (!snap) return { date: null, points, digests: [] as DigestWork[], market: null };
   const date = snap.tradeDate;
   const s = snap.data;

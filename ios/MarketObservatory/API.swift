@@ -66,6 +66,18 @@ struct API: Sendable {
     static func send<T: Decodable & Sendable, B: Encodable & Sendable>(_ method: String, _ path: String, query: [String: String?] = [:], body: B?) async throws -> T {
         let data = try await raw(method, path, query: query, body: body)
         if T.self == Empty.self { return Empty() as! T }
+        return try decode(data, path)
+    }
+
+    /// GET 並把成功解碼的原始回應留給下次冷啟動（見 LaunchCache）。
+    static func get<T: Decodable & Sendable>(_ path: String, cacheKey: String) async throws -> T {
+        let data = try await raw("GET", path, body: Optional<Empty>.none)
+        let value: T = try decode(data, path)
+        LaunchCache.write(data, cacheKey)
+        return value
+    }
+
+    private static func decode<T: Decodable>(_ data: Data, _ path: String) throws -> T {
         do {
             return try decoder.decode(T.self, from: data)
         } catch {
@@ -149,3 +161,30 @@ struct API: Sendable {
 }
 
 struct Empty: Codable, Sendable {}
+
+/// 上次成功的回應（原始 JSON）：冷啟動先畫上次的畫面，再背景更新。
+/// 登出、401 時清掉，檔名帶站台，免得換帳號或換站時閃出別人的資料。
+enum LaunchCache {
+    private static let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("launch", isDirectory: true)
+
+    private static func url(_ key: String) -> URL {
+        let site = "\(Backend.baseURL.host ?? "site")-\(Backend.baseURL.port ?? 0)"
+        return directory.appendingPathComponent("\(site)-\(key).json")
+    }
+
+    /// 讀不到或解不開（App 更新後欄位變了）都當成沒有快取。
+    static func read<T: Decodable>(_ key: String, as: T.Type = T.self) -> T? {
+        guard let data = try? Data(contentsOf: url(key)) else { return nil }
+        return try? API.decoder.decode(T.self, from: data)
+    }
+
+    static func write(_ data: Data, _ key: String) {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? data.write(to: url(key), options: .atomic)
+    }
+
+    static func clear() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+}

@@ -29,7 +29,7 @@
 ## How to get to it (user POV)
 
 - 網頁：導覽列「下月展望」→ `/outlook`；總覽的展望卡片（右側箭頭）。
-- App：「更多 → 下月展望」；總覽的下月展望區塊。
+- App：「更多 → 下月展望」；總覽的「下月展望」捷徑與下方的下月展望區塊。
 
 ## Driving it with ego-browser / XCUITest
 

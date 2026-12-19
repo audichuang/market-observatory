@@ -22,6 +22,9 @@
 - `overview-foreground`（B11）：看最新日期時，距上次成功載入超過 10 分鐘，回前景重抓，畫面不變暗、工具列不被轉圈取代；看歷史日期時不自動切回最新。
 - `overview-stale`：看最新（沒有 `?date=`）且 `snapshot.tradeDate` < API `expectedClose` 時，網頁與 App 頂端出現「最新快照是 …，但 … 應該已收盤」橘色警告。`expectedClose` 是抓價排程（週一到週五 UTC 21:40）加 30 分緩衝跑完後才換成當天，收盤後到 UTC 22:10 之間不警告；資料來源頁的「落後」標記用同一個日期。
 - `overview-forecast-date`：下月展望卡片仍只在看最新日且有 forecast 時出現；「資料日」＝API `forecast.trade_date`，網頁用 `dateWithWeekday`、App 用 `Fmt.fullDate`。只有 `forecast.trade_date < snapshot.data.tradeDate` 時顯示橘色「待更新」與完整說明，分別標明最新收盤日及預測資料日，提醒展望頁即時試算的數字可能不同；卡片數字仍取已存的 forecast。
+- `overview-shortcuts`（B13）：App 總覽在指數卡片區與名單貢獻之間有兩列捷徑「ETF 與定投試算」「下月展望」，各自推入對應頁面，返回後回到總覽。`test26_OverviewShortcuts` 點兩者並留 `B13-*.png`；市場指標展開時捷徑在第一屏之外，要先捲到。
+- `overview-cold-start`（B14）：App 把最新一天的 `/api/v1/overview` 與 `/api/v1/me` 原始回應存在 Caches（檔名帶站台），冷啟動有 cookie 與快取時直接進分頁畫上次的內容，再背景更新；指定日期的回應不存，推播帶日期冷啟動不用快取。登出、任何 401 都清掉。離線冷啟動停在上次的內容加紅色連線失敗提示，不退回重試畫面。
+- `overview-row-density`：名單貢獻每列的 AI 摘要收合時兩行，展開／收合只有列尾箭頭（狀態在 accessibilityValue），不另占一行。
 
 - `overview-periods-largest`（UX-02）：輔助字級每個期間的標籤與報酬上下排列；正負號、數值與 % 保持單行，不縮小字級。兩台跑 `VerifyInteractionTests/testUX02_LargestPeriodReturns`，實看 `UX-02-overview-largest-top.png` 與 `UX-02-periods-largest.png`。一般字級仍驗 `test02_Overview`。
 
@@ -53,6 +56,7 @@ Preconditions:
 - **摘要參考來源（L2-T8，網頁）。** 用本機站長 `POST /api/admin/ai` 準備本機 `snapshots.trade_date` 存在的市場及公司摘要，`newsIds` 只填本機 `news` 實際存在且 `published_at` 等於摘要日的 ID；缺來源案例直接寫入本機 D1。到 `/` 展開「今天為什麼漲跌」及公司卡的來源，逐列標題、網址、出處、日期、順序等於 `/api/v1/overview` 的 `market.sources`、`digests[].sources`，標題連得到原文；缺來源顯示「另有 N 則來源已不在資料庫，無法列出」，N 等於 `sourcesMissing`。大盤改成空引用再展開，應顯示「這段只根據行情數字，沒有引用新聞」；只有缺來源時不可顯示這句。全文沒有「已驗證」，320px 寬展開後不水平溢出。留 `overview-digest-sources.png`、`overview-digest-sources-320.png` 與 API JSON，驗完還原本輪資料。
 - **摘要參考來源（L2-T9，App）。** 沿用 L2-T8 本機市場摘要資料，確認 `market-digest-sources` 位於市場重點卡下方且預設收合；展開後逐列標題（中文優先）、網址、出處、日期、順序等於 `/api/v1/overview` 的 `market.sources`。點來源確認 Safari 網址，返回後再收合；缺來源提示的 N 等於 `market.sourcesMissing`。以 VoiceOver 確認每則來源可單獨操作，`market-digest` 的 label 仍只含市場標題、語氣與摘要。跑 `test15_DigestToneLabels` 與 `test16_Readability`，逐張查看一般／最大輔助字級及深色模式，標題與來源不裁切、不重疊。留 `overview-digest-sources-ios-collapsed.png`、展開與 Safari 截圖、`overview-digest-sources-ios-largest.png`、`overview-digest-sources-ios-dark.png` 與 API JSON；驗完還原本輪資料。
 - **Proof。** `overview-kpi.png`、`overview.api.json`、`overview-date.png`；App 的 walkthrough 三張與 test02 的截圖、`.txt`。
+- **冷啟動快取（App，B14）。** 登入並看過總覽後，`xcrun simctl terminate`；對 `$RUN/state.env` 記的 dev server 與其子程序送 `kill -STOP`，`simctl launch … -debugBaseURL <本機站>`，3 秒後截圖應是上次的總覽而不是轉圈；`kill -CONT` 後畫面更新。換帳號：登出後登入第二個帳號，不應閃出第一個帳號的名單。
 
 ## Gotchas
 

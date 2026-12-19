@@ -14,7 +14,7 @@ struct OverviewView: View {
     @State private var switchingDate = false
     @State private var path: [Destination] = []
 
-    private enum Destination: Hashable { case outlook }
+    private enum Destination: Hashable { case outlook, etfs }
     @State private var showDates = false
     @State private var expandedDigests: Set<String> = []
     @State private var showWatchlist = false
@@ -30,6 +30,7 @@ struct OverviewView: View {
             .navigationDestination(for: Destination.self) { destination in
                 switch destination {
                 case .outlook: OutlookView()
+                case .etfs: EtfView()
                 }
             }
             .toolbar {
@@ -73,6 +74,8 @@ struct OverviewView: View {
                 session.overviewDate = nil
                 await load()
             } else if state.value == nil {
+                // 冷啟動先畫上次的最新一天，下面照常重新載入。
+                if let cached: Overview = LaunchCache.read("overview") { state = .loaded(cached) }
                 await load()
             }
         }
@@ -131,7 +134,8 @@ struct OverviewView: View {
         let last = state.value
         state = .loading(last)
         do {
-            let o: Overview = try await API.get("/api/v1/overview", query: ["date": date])
+            // 只留最新一天給下次冷啟動，指定日期的不存。
+            let o: Overview = try await (date == nil ? API.get("/api/v1/overview", cacheKey: "overview") : API.get("/api/v1/overview", query: ["date": date]))
             guard id == loadID, !Task.isCancelled else { return }
             if date != nil, date == o.dates.first?.tradeDate { date = nil }
             state = .loaded(o)
@@ -170,6 +174,11 @@ struct OverviewView: View {
                     }
                 }
                 .cardRow()
+
+                Section {
+                    NavigationLink(value: Destination.etfs) { Label("ETF 與定投試算", systemImage: "chart.pie") }
+                    NavigationLink(value: Destination.outlook) { Label("下月展望", systemImage: "binoculars") }
+                }
 
                 attribution(s, restCount: o.restCount, digests: o.digests ?? [])
 
@@ -755,7 +764,7 @@ private struct AttributionRow: View {
     @Environment(\.dynamicTypeSize) private var dts
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             // 大字級時左右並排放不下：副標（收盤價）會被截、% 會被擠到下一行，改成上下排列、全部靠左。
             if dts.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 2) {
@@ -784,7 +793,7 @@ private struct AttributionRow: View {
                 CheckBadge(status: check)
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 2)
     }
 
     private var points: some View {
@@ -837,20 +846,16 @@ struct AIDigestLine: View {
                 Text("AI").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
                     .overlay(Capsule().stroke(Color.secondary.opacity(0.6), lineWidth: 1))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(text)
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .lineLimit(expanded ? nil : 2)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 2) {
-                        Text(expanded ? "收合" : "展開")
-                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                    }
+                Text(text)
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .lineLimit(expanded ? nil : 2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                // 展開／收合只留箭頭，不另占一行；狀態由 accessibilityValue 說。
+                Image(systemName: expanded ? "chevron.up" : "chevron.down")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.accentColor)
-                }
-                Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
         }

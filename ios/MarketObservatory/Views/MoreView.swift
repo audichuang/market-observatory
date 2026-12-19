@@ -189,6 +189,7 @@ struct EtfView: View {
                                         Delta(value: drift.drift, digits: 1, percent: true)
                                     }
                                 }
+                                EtfFacts(row: r, catalogAsOf: e.catalogAsOf).padding(.top, 4)
                             }
                             .fixedSize(horizontal: false, vertical: true)
                         } label: {
@@ -198,11 +199,9 @@ struct EtfView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("etf-details-\(r.ticker)")
-                        .accessibilityHint("收盤、結構備註與近一年偏離")
+                        .accessibilityHint("收盤、結構備註、近一年偏離與產品資料")
                     }
                     .padding(.vertical, 4)
-                    .listRowSeparator(.hidden, edges: .bottom)
-                    EtfFactsDisclosure(row: r, catalogAsOf: e.catalogAsOf)
                 }
             } header: {
                 Text("報酬（資料到 \(Fmt.fullDate(e.asOf))）")

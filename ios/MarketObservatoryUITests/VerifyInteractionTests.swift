@@ -214,6 +214,23 @@ final class VerifyInteractionTests: XCTestCase {
         snap("B8-calendar")
     }
 
+    // B13：總覽的 ETF 與展望捷徑
+    func test26_OverviewShortcuts() throws {
+        let app = try signedIn()
+        // The shortcuts sit below the fold when 市場指標 is expanded, and List rows off screen are not in the tree.
+        XCTAssertTrue(app.buttons["其他交易日"].waitForExistence(timeout: 15))
+        let etfs = app.buttons["ETF 與定投試算"]
+        reveal(app, etfs); snap("B13-shortcuts")
+        open(app, "ETF 與定投試算")
+        XCTAssertTrue(app.navigationBars["ETF 與定投"].waitForExistence(timeout: 15), "捷徑沒開到 ETF 與定投")
+        XCTAssertTrue(app.buttons["etf-details-VOO"].waitForExistence(timeout: 15))
+        snap("B13-etfs"); back(app)
+        open(app, "下月展望")
+        XCTAssertTrue(app.navigationBars["下月展望"].waitForExistence(timeout: 15), "捷徑沒開到下月展望")
+        snap("B13-outlook"); back(app)
+        XCTAssertTrue(etfs.waitForExistence(timeout: 5))
+    }
+
     // C2、C3、C4、C6
     func test03_History() throws {
         let app = try signedIn()
@@ -868,23 +885,14 @@ final class VerifyInteractionTests: XCTestCase {
             XCTAssertTrue(productNote.waitForExistence(timeout: 5), "ETF 細節沒有展開")
             let close = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '收盤 '")).firstMatch
             XCTAssertTrue(close.exists)
+            // Product data lives in the same disclosure as the price details.
+            let isin = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'ISIN：'")).firstMatch
+            XCTAssertTrue(isin.exists, "展開後缺少產品資料")
             reveal(app, productNote); snap("F1-details-VOO-\(size)")
             note("F1-details-VOO-\(size)", texts(app))
             reveal(app, details, up: false).tap()
             XCTAssertTrue(productNote.waitForNonExistence(timeout: 5), "ETF 細節沒有收合")
-            // The integrated row has two independent disclosures; opening one must not toggle the other.
-            let facts = app.buttons["etf-facts-VOO"]
-            keepAboveTabBar(app, reveal(app, facts)); facts.tap()
-            let isin = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'ISIN：'")).firstMatch
-            XCTAssertTrue(isin.waitForExistence(timeout: 5), "產品資料沒有展開")
-            snap("F1-facts-VOO-\(size)"); note("F1-facts-VOO-\(size)", texts(app) + "\n" + app.debugDescription)
-            XCTAssertFalse(productNote.exists, "產品資料不應連帶展開 ETF 細節")
-            reveal(app, facts, up: false).tap()
-            XCTAssertTrue(isin.waitForNonExistence(timeout: 5), "產品資料沒有收合")
-            keepAboveTabBar(app, reveal(app, details)); details.tap()
-            XCTAssertTrue(productNote.waitForExistence(timeout: 5))
-            XCTAssertFalse(isin.exists, "ETF 細節不應連帶展開產品資料")
-            reveal(app, details, up: false).tap()
+            XCTAssertFalse(isin.exists, "收合後產品資料還在")
             let leveraged = app.buttons["etf-details-SSO"]
             keepAboveTabBar(app, reveal(app, leveraged)); leveraged.tap()
             let drift = app.staticTexts["近一年偏離"]

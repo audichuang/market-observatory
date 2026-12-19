@@ -70,18 +70,24 @@ final class SessionStore {
         isRestoring = true
         restoreError = nil
         defer { isRestoring = false }
+        let hasCookie = HTTPCookieStorage.shared.cookies(for: Backend.baseURL)?.isEmpty == false
+        // 冷啟動：有 cookie 與上次的帳號資料就直接進分頁畫上次的內容，/me 在背景確認。
+        if case .checking = phase, hasCookie, let cached: Me = LaunchCache.read("me") { phase = .signedIn(cached) }
         do {
-            let me: Me = try await API.get("/api/v1/me")
+            let me: Me = try await API.get("/api/v1/me", cacheKey: "me")
             phase = .signedIn(me)
             signOutError = nil
             pushError = nil
             pushErrorDetail = nil
             await enablePush()
         } catch APIError.unauthorized {
+            LaunchCache.clear()
             phase = .signedOut
         } catch {
+            // 已經用快取進了分頁：留在那裡，各頁自己顯示連線失敗與上次的內容。
+            if me != nil { return }
             // 離線時先當成已登出會很煩：有 session cookie 就停在 checking 讓使用者重試。
-            phase = HTTPCookieStorage.shared.cookies(for: Backend.baseURL)?.isEmpty == false ? .checking : .signedOut
+            phase = hasCookie ? .checking : .signedOut
             if case .checking = phase { restoreError = error.localizedDescription }
         }
     }
@@ -93,6 +99,7 @@ final class SessionStore {
     /// 任何 API 回 401：回到登入畫面。
     func handle(_ error: Error) {
         if case APIError.unauthorized = error {
+            LaunchCache.clear()
             overviewDate = nil
             historySymbol = nil
             phase = .signedOut
@@ -124,6 +131,7 @@ final class SessionStore {
 
     private func finishSignOut() {
         API.clearCookies()
+        LaunchCache.clear()
         tab = .overview
         overviewDate = nil
         historySymbol = nil

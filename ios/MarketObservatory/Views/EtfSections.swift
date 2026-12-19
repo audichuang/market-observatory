@@ -1,12 +1,12 @@
 import SwiftUI
 
-struct EtfFactsDisclosure: View {
+/// 產品資料：收在每檔 ETF 的同一個展開項裡（收盤、備註之後）。
+struct EtfFacts: View {
     let row: Etfs.Row
     let catalogAsOf: String?
 
     var body: some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 4) {
                 Text("註冊地：\(row.facts?.domicile ?? "未查核")")
                 Text("配息：\(row.facts?.distribution ?? "未查核")")
                 Text("ISIN：\(row.facts?.isin ?? "未查核")")
@@ -27,15 +27,8 @@ struct EtfFactsDisclosure: View {
                 }
                 Text(row.multiple == 1 ? Copy.evidence1x : Copy.evidenceLeveraged)
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(nil)
-            .fixedSize(horizontal: false, vertical: true)
-        } label: {
-            Text("產品資料")
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityIdentifier("etf-facts-\(row.ticker)")
+        .lineLimit(nil)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var feeSummary: String {

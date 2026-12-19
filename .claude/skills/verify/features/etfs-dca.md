@@ -8,7 +8,7 @@
 - `dca-simulate`（F3）：選 ETF、年數、每月金額按「試算」，結果＝`/api/v1/etfs?etf=…&years=…&monthly=…` 的 `dca`；沒存前按鈕是「設為我的預設」。
 - `dca-funding`：試算的「期間」後選「資金類型」；預設「每月新收入」只列投入月數、目前市值與最大帳面虧損，附不列一次投入對照的說明。「期初已有整筆資金」列期初資金、一次投入（首筆日期全部買入）、分 N 個月投入與分批的最大帳面虧損，附期初資金前提與未投入現金不計利息。切換只影響呈現，`dca` 數字不變。
 - `etf-facts`（#11，C-02、R1-5）：ETF 表格代號欄與窄螢幕卡片加 `<details><summary>產品資料</summary>`，展開顯示註冊地、配息、ISIN（查不到顯示「未查核」）、費用率（淨／總與查核日）、倍數（1x 顯示「1x，不每日重設」，其他顯示「{n}x，每日重設」或「反向 {n}x，每日重設」）、出處連結與查閱日、以及證據邊界句。定投試算面板依所選標的倍數顯示 1x 證據邊界（`EVIDENCE_1X`，一般樣式）或槓桿／反向證據邊界（`EVIDENCE_LEVERAGED`，警示樣式）。
-- `etf-facts-app`（#11，C-02、R1-5）：App 每列名稱與「發行商 · 費用 · 規模」展開行下方有 DisclosureGroup「產品資料」；上方展開行提供收盤、結構備註與近一年偏離，兩個展開項各自獨立。「產品資料」內容與網頁相同，出處用 Link；定投試算 Section 依「標的」Picker 的選擇顯示 `Copy.evidence1x`（一般文字）或 `Copy.evidenceLeveraged`（Notice 警示），即使歷史資料不足也會顯示。資料與證據文字可隨輔助字級換行。
+- `etf-facts-app`（#11，C-02、R1-5）：App 每列只有一個展開項：點「發行商 · 費用 · 規模」那行（`etf-details-<ticker>`）展開收盤、結構備註、近一年偏離，接著是產品資料（沒有另一列「產品資料」標題）。產品資料內容與網頁相同，出處用 Link；定投試算 Section 依「標的」Picker 的選擇顯示 `Copy.evidence1x`（一般文字）或 `Copy.evidenceLeveraged`（Notice 警示），即使歷史資料不足也會顯示。資料與證據文字可隨輔助字級換行。
 - `dca-monthly-minimum`：正數月額取整後至少 1 元，儲存端拒絕 0；舊規劃的月額 0 讀成預設 10000，其餘欄位與資料庫原值保留。
 - `dca-save-feedback`：儲存預設與規劃時停用送出按鈕；HTTP 或網路失敗顯示 `role="alert"` 紅字，儲存預設保留伺服器具體錯誤（如登入過期、欄位錯誤）；即時欄位驗證用 `role="status"`。
 - `dca-save-default`（F3b）：「設為我的預設」後 API `plan` 是那組值，離開再進來仍是；之後改回 VOO／3 年／10000。
@@ -22,7 +22,7 @@
 ## How to get to it (user POV)
 
 - 網頁：導覽列「ETF 與定投」→ `/etfs`（`/etfs?etf=IVV&years=2&monthly=5000`）；下方「定投試算（台幣）」「我的規劃」。
-- App：「更多 → ETF 與定投試算」，右上「我的規劃」。
+- App：「更多 → ETF 與定投試算」，或總覽指數卡片區下方的「ETF 與定投試算」捷徑；右上「我的規劃」。
 
 ## Driving it with ego-browser / XCUITest
 
@@ -36,7 +36,7 @@ Preconditions:
 - **資金類型（App）。** 試算區「期間」後的 Picker label「資金類型、每月新收入」，切換「期初已有整筆資金」；確認呈現與網頁同字、同數字，再改標的與期間仍保留選擇，截圖並與同條件 API 對帳。全程在工作流程全域模擬器鎖內沿用本輪已開的 MO 機；首次啟動或換機才依 [verify 的 Launch](../SKILL.md) 執行 `ios-up.sh <run-id> <機型>`。整輪驗證結束後才依 [verify 的 Cleanup](../SKILL.md) 執行 `down.sh <run-id>` 一次。本票不新增 UI 測試步驟。
 - **月額鍵盤與定投圖表（App，V2a）。** 資金類型設為「每月新收入」，聚焦「每月投入」並將原值替換為與目前試算不同的金額（例如 10000 改 5000）；按畫面內底部操作列的「完成」（accessibility identifier `etfKeyboardDone`，label「完成」），確認鍵盤與操作列收起、欄位保留剛輸入的金額，再按「試算」。一般與最大輔助字級各操作一次，每次均改成不同金額，確認按鈕可見、可點且能收鍵盤。輔助字級的圖表 X 軸只標 `dca.path` 首尾日期，兩位數年份在上、兩位數月份在下，首尾標籤分別以 `.topLeading`／`.topTrailing` 對齊；Y 軸金額用 `compactName` 縮寫、自動刻度目標數為 3（不要求恰好 3 個），圖高以 180 為基準隨 caption 字級放大。一般字級 X 軸維持自動刻度、圖高 180。實看最大字級的座標文字完整、不重疊，與同條件 API `dca.path` 對帳；保存 `dca-keyboard-done-normal`、`dca-keyboard-done-largest` 的收鍵盤前後截圖，以及 `dca-chart-largest` 截圖與 API JSON。
 - **產品資料卡與證據邊界。** 開 `/etfs`，在表格與 360px 卡片展開 VOO、SPY、UPRO、SPXS 的「產品資料」，看到註冊地、配息、ISIN（或「未查核」）、費用率與查核日、倍數與每日重設、出處連結與查閱日、證據邊界句；點出處連結開到發行商頁。在定投試算切換 UPRO，確認上方出現槓桿證據警示句；切換 VOO 出現 1x 證據句。對帳 `/api/v1/etfs` 的 `rows[].facts`。
-- **產品資料卡與證據邊界（App）。** 「更多 → ETF 與定投試算」，依序展開 VOO、SPY、UPRO、SPXS 列內的「產品資料」（identifier `etf-facts-<ticker>`），與同帳號 `/api/v1/etfs` 的 `rows[].facts`、`catalogAsOf`、費用率、倍數及網頁對帳；確認「出處：發行商頁面」呈 tint 色，點它能開啟來源；展開後點代號、報酬、名稱、註冊地、配息、ISIN 不會開來源，點「產品資料」標題只收合、不會開來源。緊鄰出處行的「倍數」「查閱」可能落在 Link 的點擊範圍內而開出處，屬已知殘留。試算「標的」切 UPRO 看橘色 Notice，再切 VOO 看 1x 句。一般與最大輔助字級各截圖並保存畫面文字、API JSON（`etf-facts-normal`、`etf-facts-accessibility`、`dca-evidence-upro`、`dca-evidence-voo`），確認長句、ISIN、日期與 Link 完整換行；用 `test16_Readability` 的 etfs 截圖複查整列高度。全程在工作流程全域模擬器鎖內沿用本輪已開的 MO 機；首次啟動或換機才依 [verify 的 Launch](../SKILL.md) 執行 `ios-up.sh <run-id> <機型>`。整輪驗證結束後才依 [verify 的 Cleanup](../SKILL.md) 執行 `down.sh <run-id>` 一次。
+- **產品資料卡與證據邊界（App）。** 「更多 → ETF 與定投試算」，依序點 VOO、SPY、UPRO、SPXS 的「發行商 · 費用 · 規模」行（identifier `etf-details-<ticker>`）展開，與同帳號 `/api/v1/etfs` 的 `rows[].facts`、`catalogAsOf`、費用率、倍數及網頁對帳；確認「出處：發行商頁面」呈 tint 色，點它能開啟來源；展開後點代號、報酬、名稱、註冊地、配息、ISIN 不會開來源，點「發行商 · 費用 · 規模」行只收合、不會開來源。緊鄰出處行的「倍數」「查閱」可能落在 Link 的點擊範圍內而開出處，屬已知殘留。試算「標的」切 UPRO 看橘色 Notice，再切 VOO 看 1x 句。一般與最大輔助字級各截圖並保存畫面文字、API JSON（`etf-facts-normal`、`etf-facts-accessibility`、`dca-evidence-upro`、`dca-evidence-voo`），確認長句、ISIN、日期與 Link 完整換行；用 `test16_Readability` 的 etfs 截圖複查整列高度。全程在工作流程全域模擬器鎖內沿用本輪已開的 MO 機；首次啟動或換機才依 [verify 的 Launch](../SKILL.md) 執行 `ios-up.sh <run-id> <機型>`。整輪驗證結束後才依 [verify 的 Cleanup](../SKILL.md) 執行 `down.sh <run-id>` 一次。
 - **預設失敗與小數。** 開 `/etfs?monthly=1500.5`，畫面每月金額取整成 1501，按「設為我的預設」後網址的 monthly 也是 1501，API `plan.monthlyTwd` 讀回 1501。改試算金額後，以 CDP `Network.emulateNetworkConditions` 設 offline，再按儲存：出現 `p.error[role="alert"]`；恢復網路後改回預設並讀回。
 - **成本情境（網頁）。** 用 `#cost-scenario input[name=costFx]` 填 0.5、`costFee` 填 0.1、`costMinUsd` 填 1、`costYield` 填 1.2，點 `button:text-is("試算成本")`。對帳同月額／標的 `/api/v1/etfs?costFee=0.1&costMinUsd=1&costFx=0.5&costYield=1.2` 的 `costScenario.perBuy`、`annualTxCostTwd`、`layers.*.pct`／`note`、`notes`、`sources`；基金費用顯示 NAV 不重扣句。把 `select[name=costBasis]` 切 index 再試算，基金費用出現、投資人預扣不變；`select[name=costTax]` 切 other 再試算，投資人層顯示「不套用：請依你的稅務身分確認」。`input[name=costPromo]` 填 2026-01-01，看到「你填的優惠已過期」；費率填 9 再送出，僅顯示中文錯誤，不列拆解或年化數字。接著直接改標的，網址 cost* 與表單費率 9、價差 0.5 仍在；切期間、資金類型或改月額按「試算」也保留。另開 `/etfs?costFee=9&costFx=0.5`，表單顯示 9 與 0.5；開 `/etfs?monthly=1500&costFixed=1500`，月額改 5000 按「試算」後保留固定費 1500 並可算出結果。最低費註記的匯率最多三位小數；index 的發行商費率來源顯示「來源日期：未標明」，查閱日等於頁首費率查核日；點「清除」後網址移除 cost*、面板顯示「尚未試算」。離開後不帶 cost* 重進也須未試算。截圖與 API JSON：`cost-scenario-nav`、`cost-scenario-index`、`cost-scenario-other`、`cost-scenario-expired`、`cost-scenario-issue`、`cost-scenario-retained`、`cost-scenario-cleared`；320px、360px、深淺模式確認完整換行與無水平捲動。面板不得有排序、「最省」「建議」。
 - **成本情境的上一頁同步（網頁）。** 開 `/etfs?costFee=9`，確認費率欄為 9 且顯示「手續費比例要在 0–5% 之間」；按「清除」，確認網址沒有 cost*、費率為 0 且尚未試算，再按瀏覽器上一頁（可用 `page.evaluate(() => history.back())`），費率必須回到 9 並顯示同一錯誤。另開 `/etfs`，費率填 9 按「試算成本」，改成 0.1 再試算成功後按上一頁；網址與費率都須為 9，只顯示錯誤、不列拆解。每次返回後用同網址查詢 `/api/v1/etfs`，確認 `costScenario.issue` 與畫面一致；保存各步驟的網址、費率、錯誤、拆解是否存在與截圖（`cost-navigation-clear-back`、`cost-navigation-submit-back`）。現有 `tests/helpers/etf-page.ts` 略過 `useEffect`，靜態渲染測試無法覆蓋這兩條路徑，須在已 hydrate 的網頁執行。
@@ -57,8 +57,8 @@ Preconditions:
 
 ## Gotchas
 
-- ETF 細節與產品資料各自使用獨立 List row，避免同一列的兩個 DisclosureGroup 連動；只加 `.buttonStyle(.borderless)` 仍會重現。`test22_EtfDetails` 在一般與最大字級分別開關兩者，斷言另一邊仍收合並留下 `F1-facts-VOO-<size>.png`。
-- App ETF 列預設只列代號與報酬、完整名稱，以及「發行商 · 費用 · 規模」次要灰字；點次要行（`etf-details-<ticker>`）展開收盤、結構備註與近一年偏離，再點可收合。大字時代號與報酬上下排列，名稱與次要行自然換行，報酬正負號與數值維持同一行。`test22_EtfDetails` 操作 VOO、SSO 的展開與收合，並檢查 SH 反向 ETF 報酬的幾何邊界；`test20_LargeTypeEtfAndLogin` 保留 VOO 代號／報酬高度與畫面邊界檢查；`test06_EtfsPlan` 操作試算及儲存並讀回 API。
+- ETF 細節與產品資料收在同一個 DisclosureGroup（2026-12-19 起；之前是同一檔兩個展開項，多占一列）。`test22_EtfDetails` 在一般與最大字級展開 VOO，斷言收盤、結構備註與 ISIN 同時出現、收合後一起消失，留下 `F1-details-VOO-<size>.png`。
+- App ETF 列預設只列代號與報酬、完整名稱，以及「發行商 · 費用 · 規模」次要灰字；點次要行（`etf-details-<ticker>`）展開收盤、結構備註、近一年偏離與產品資料，再點可收合。大字時代號與報酬上下排列，名稱與次要行自然換行，報酬正負號與數值維持同一行。`test22_EtfDetails` 操作 VOO、SSO 的展開與收合，並檢查 SH 反向 ETF 報酬的幾何邊界；`test20_LargeTypeEtfAndLogin` 保留 VOO 代號／報酬高度與畫面邊界檢查；`test06_EtfsPlan` 操作試算及儲存並讀回 API。
 - 對照截圖用 `test21_ReadabilityPolish`：以 `TEST_RUNNER_MO_READING_VARIANT=light-normal` 或 `dark-largest` 選字級，外觀另用 `simctl ui` 設定；兩台指定 MO 模擬器依序拍 `polish-<variant>-etfs*.png`。一般字級首屏應比改前呈現更多完整 ETF，最大字級逐段捲動確認完整名稱與展開細節沒有截斷。
 
 - 「試算」按鈕在金額沒變時停用。

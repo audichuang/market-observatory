@@ -131,6 +131,7 @@ printf '%s' 'verify-<run-id>-pw' > "$RUN/user.pw"; chmod 600 "$RUN/user.pw"
 | `test13_PushDismissesWatchlist` | G4 名單 sheet 開好後寫 `G4-push-ready.txt` 才開始送 daily 推播，點開後等待 sheet 消失且日期等於 payload；單獨跑 |
 | `test14_ForegroundLoadsNewTradingDay` | B11 背景時還原較新快照，回前景自動換到新交易日且不變暗；資料準備見下方 |
 | `test15_DigestToneLabels` | B12／E9 一般與最大字級的摘要語氣、完整市場標題（截圖 OCR）與 chip selected；先準備下方利多／利空 fixture |
+| `test26_OverviewShortcuts` | B13 總覽的「ETF 與定投試算」「下月展望」捷徑各點一次並返回 |
 | `test11_DeleteAccount` | 刪除一次性帳號；會讓後續測試無法登入，只在最後一台的最後單獨跑 |
 
 每個 test 把看到的畫面文字寫成 `<ID>.txt`（例如 `B5-older.txt`、`D2-added.txt`），拿去跟同帳號的 `/api/v1/*` 對帳。test 不寫死資料日期：test02 從「交易日」清單讀最新與第二新的一天（寫在 `B5-dates.txt`）；`ios-test.sh` 每次先用這個帳號讀本機站 API，把第二新的交易日（`MO_PUSH_DATE`）、今天以後第一個事件日（`MO_EVENT_DATE`）與 API 的 today 傳給 test，開頭印出「日期：推播 …、事件 …」。名單只斷言「7/30 家」，合計權重寫在 `D1-before.txt`／`D8-removed.txt`，跟 `/api/v1/watchlist` 的 `totalWeight` 對帳。

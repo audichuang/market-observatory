@@ -7,7 +7,7 @@ export const nasdaqSymbol = (s: string) => s.replace("-", ".");
 /** Nasdaq 回來的代號換回本站格式（財報日曆列的是 GEF.B 這種寫法）。 */
 export const fromNasdaqSymbol = (s: string) => s.replace(".", "-");
 
-// 2026-12-17 起 Nasdaq 對缺少瀏覽器標頭（Accept-Language 加 sec-* 這組）的請求直接斷線，Worker 回 520。
+// 直接打 Nasdaq 時（本機）要帶的瀏覽器標頭：缺 Accept-Language 加 sec-* 這組會被斷線。
 const NASDAQ_HEADERS = {
   "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36",
   "Accept-Language": "en-US,en;q=0.9",
@@ -27,8 +27,26 @@ interface NasdaqEnvelope<T> {
   status?: { rCode?: number; bCodeMessage?: { errorMessage?: string }[] | null };
 }
 
+export interface NasdaqRelay {
+  url: string;
+  token: string;
+}
+
+let relay: NasdaqRelay | null = null;
+
+/**
+ * 2026-12-17 起 Nasdaq 擋 Cloudflare Worker 發出的連線（Worker 的 fetch 會改寫 Connection／Accept-Encoding，
+ * 標頭補不回來），所以有設定時改經 ttnas 上的 nasdaq-relay（repo 的 relay/）從家用 IP 轉送。
+ * 每個 Worker 入口（crons/*.ts、middleware）在跑工作前呼叫；沒設定就直接打 Nasdaq（本機與測試）。
+ */
+export function setNasdaqRelay(env: { NASDAQ_RELAY_URL?: string; NASDAQ_RELAY_TOKEN?: string }) {
+  relay = env.NASDAQ_RELAY_URL && env.NASDAQ_RELAY_TOKEN ? { url: env.NASDAQ_RELAY_URL.replace(/\/$/, ""), token: env.NASDAQ_RELAY_TOKEN } : null;
+}
+
 async function getJson<T>(url: string, budget?: Budget): Promise<T> {
-  const res = await fetchWithTimeout(NASDAQ_SOURCE, url, { headers: NASDAQ_HEADERS, timeoutMs: 15000, budget });
+  const res = relay
+    ? await fetchWithTimeout(NASDAQ_SOURCE, `${relay.url}/fetch?url=${encodeURIComponent(url)}`, { headers: { Authorization: `Bearer ${relay.token}` }, timeoutMs: 25000, budget })
+    : await fetchWithTimeout(NASDAQ_SOURCE, url, { headers: NASDAQ_HEADERS, timeoutMs: 15000, budget });
   const body = (await res.json()) as NasdaqEnvelope<T>;
   if (!body.data) {
     const msg = body.status?.bCodeMessage?.map((m) => m.errorMessage).join("; ") || `rCode ${body.status?.rCode}`;

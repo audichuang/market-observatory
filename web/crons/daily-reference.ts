@@ -1,5 +1,6 @@
 import { defineScheduled } from "void";
 import { SCHEDULES, runJobs } from "../src/server/jobs.ts";
+import { setNasdaqRelay } from "../src/lib/sources/nasdaq.ts";
 import { apnsConfig } from "../src/server/push.ts";
 
 // 每天一次：SPY 持股權重（SSGA 約在美東清晨更新）與財報、FOMC 日程；
@@ -7,5 +8,6 @@ import { apnsConfig } from "../src/server/push.ts";
 export const cron = "30 11 * * *";
 
 export default defineScheduled(async (controller, env) => {
+  setNasdaqRelay(env);
   await runJobs(env.DB, `cron ${controller.cron}`, SCHEDULES["daily-reference"], undefined, { push: apnsConfig(env) });
 });

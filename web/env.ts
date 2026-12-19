@@ -12,4 +12,7 @@ export default defineEnv({
   /** Sign in with Apple 金鑰（.p8，要開 Sign in with Apple 功能；APNs 那把加開也行）：刪帳號時簽 client secret 撤銷 Apple 授權，Team ID 共用 APNS_TEAM_ID */
   SIWA_KEY_ID: string().optional(),
   SIWA_PRIVATE_KEY: string().optional(),
+  /** ttnas 上 nasdaq-relay 的網址與密鑰（relay/）：Nasdaq 擋 Worker 的連線，兩個都設了才經它轉送 */
+  NASDAQ_RELAY_URL: string().optional(),
+  NASDAQ_RELAY_TOKEN: string().optional(),
 });

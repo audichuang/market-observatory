@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { isNyseSession, latestExpectedClose } from "../src/lib/calendar.ts";
 import { parseCboeCsv } from "../src/lib/sources/cboe.ts";
 import type { DayConflict } from "../src/lib/sources/http.ts";
-import { parseEarningsCalendar, parseEarningsDate, parseNasdaqHistorical, parseNasdaqNews } from "../src/lib/sources/nasdaq.ts";
+import { fetchEarningsDate, parseEarningsCalendar, parseEarningsDate, parseNasdaqHistorical, parseNasdaqNews, setNasdaqRelay } from "../src/lib/sources/nasdaq.ts";
 import { parseSpyHoldings } from "../src/lib/sources/ssga.ts";
 import { parseYahooChart, parseYahooSpark } from "../src/lib/sources/yahoo.ts";
 
@@ -155,4 +155,27 @@ test("NYSE 日曆：假日、週末、覆蓋範圍外", () => {
   assert.equal(latestExpectedClose(new Date("2026-10-24T14:00:00Z")), "2026-10-23");
   // 美東週五 16:00（還不到 17 點）→ 週四。
   assert.equal(latestExpectedClose(new Date("2026-10-23T20:00:00Z")), "2026-10-22");
+});
+
+test("Nasdaq 經 relay：設定後打 relay 的 /fetch 並帶密鑰，原網址放在 url 參數；沒設定就直接打 Nasdaq", async () => {
+  const seen: { url: string; auth: string | null }[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    seen.push({ url: String(input), auth: new Headers(init?.headers).get("authorization") });
+    return new Response(JSON.stringify({ data: { reportText: "x" } }), { status: 200 });
+  }) as typeof fetch;
+  try {
+    setNasdaqRelay({ NASDAQ_RELAY_URL: "https://relay.example/", NASDAQ_RELAY_TOKEN: "t0k" });
+    await fetchEarningsDate("BRK-B");
+    setNasdaqRelay({});
+    await fetchEarningsDate("BRK-B");
+  } finally {
+    globalThis.fetch = realFetch;
+    setNasdaqRelay({});
+  }
+  const direct = "https://api.nasdaq.com/api/analyst/BRK.B/earnings-date";
+  assert.equal(seen[0].url, `https://relay.example/fetch?url=${encodeURIComponent(direct)}`);
+  assert.equal(seen[0].auth, "Bearer t0k");
+  assert.equal(seen[1].url, direct);
+  assert.equal(seen[1].auth, null);
 });

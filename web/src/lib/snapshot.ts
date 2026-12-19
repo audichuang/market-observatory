@@ -198,7 +198,7 @@ export function buildSnapshot(input: SnapshotInput): Snapshot | null {
     };
   });
 
-  const significantMove = changePts !== null && Math.abs(changePts) >= 0.5;
+  const significantMove = isSignificantMove(changePts, prevClose);
   for (const row of mag7) {
     row.shareOfMovePct = significantMove && row.contributionPts !== null ? r2((row.contributionPts / (changePts as number)) * 100) : null;
   }
@@ -287,6 +287,10 @@ export function snapshotLoadWindow(targets: string[], weightAnchorDates: string[
  * 快照是用「所有使用者名單的聯集」算的：每個人看到的總覽只留自己名單上的公司，合計、占比與「其他成分股」照自己的名單重算。
  * 名單上有、但建快照時還沒追蹤的公司（剛加入、更早的快照）這一天沒有資料，列在 notTracked。
  */
+/** 指數漲跌不到 0.05% 時不算占比：分母太小，名單 −22.9 點會變成 −2310%。 */
+const isSignificantMove = (changePts: number | null, prevClose: number | null) =>
+  changePts !== null && prevClose !== null && Math.abs(changePts) >= prevClose * 0.0005;
+
 export function viewForMembers(snap: Snapshot, members: Pick<WatchMember, "key" | "tickers">[]): Snapshot & { notTracked: string[] } {
   // 同一家公司在不同人的名單上 key 可能不同（股類權重換了大小），代號有重疊就算同一家。
   const matches = (r: Mag7Row, m: Pick<WatchMember, "key" | "tickers">) => r.key === m.key || r.tickers.some((t) => m.tickers.includes(t));
@@ -294,7 +298,7 @@ export function viewForMembers(snap: Snapshot, members: Pick<WatchMember, "key" 
   const wanted = new Set(rows.map((r) => r.key));
   const changePts = snap.index.changePts;
   const prevClose = snap.index.prevClose;
-  const significantMove = changePts !== null && Math.abs(changePts) >= 0.5;
+  const significantMove = isSignificantMove(changePts, prevClose);
   const pts = rows.every((r) => r.contributionPts !== null) ? rows.reduce((a, r) => a + (r.contributionPts as number), 0) : null;
   const weight = rows.every((r) => r.weightPct !== null) ? rows.reduce((a, r) => a + (r.weightPct as number), 0) : null;
   const restPts = pts !== null && changePts !== null ? changePts - pts : null;

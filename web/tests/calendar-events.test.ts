@@ -34,8 +34,8 @@ test("排程摘要不再把全部總經事件叫 FOMC", () => {
 
 test("事件推播：CPI 與非農照標題列出，不會被誤標盤前盤後", () => {
   const rows = MACRO_EVENTS.filter((e) => e.date === "2026-11-10" || e.date === "2026-11-06").map((e) => ({ ...e, kind: "macro", symbol: null }));
-  assert.equal(eventReminder("2026-11-10", rows, [])!.body, "CPI 消費者物價指數（2026 年 10 月）");
-  assert.equal(eventReminder("2026-11-06", rows, [])!.body, "非農就業報告（2026 年 10 月）");
+  assert.equal(eventReminder("2026-11-10", rows, [])!.body, "今晚 21:30 CPI 消費者物價指數（2026 年 10 月）");
+  assert.equal(eventReminder("2026-11-06", rows, [])!.body, "今晚 21:30 非農就業報告（2026 年 10 月）");
 });
 
 test("日曆還要覆蓋至少 180 天：NYSE 休市日與總經事件都不能快到期", () => {

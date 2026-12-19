@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import { FakeUpstream } from "./helpers/fake-cloudflare.ts";
 import { consistentSpx, invokeCron, seededDb, type Sql } from "./helpers/stress-env.ts";
 import { bigMoves, dailySummary, eventReminder, sanitizePrefs } from "../src/lib/push.ts";
-import type { Snapshot } from "../src/lib/snapshot.ts";
+import { type Snapshot, viewForMembers } from "../src/lib/snapshot.ts";
 import { Budget } from "../src/lib/sources/http.ts";
 
 const upstream = new FakeUpstream();
@@ -42,31 +42,55 @@ const snap = (over: Partial<Snapshot> = {}): Snapshot =>
     ...over,
   }) as unknown as Snapshot;
 
-test("收盤摘要：漲跌、VIX、名單合計、貢獻最大的一家；算不出漲跌就不發", () => {
+test("收盤摘要：標題漲跌幅與點位，內文漲跌最大的兩家與名單占比；算不出漲跌就不發", () => {
   const m = dailySummary(snap())!;
-  assert.equal(m.title, "S&P 500 10/23 收盤 +0.85%");
-  assert.equal(m.body, "6,812.34（+57.40 點） · VIX 15.2 · 名單 +23.1 點（40%） · NVDA +30.1");
+  assert.equal(m.title, "S&P 500 +0.85% · 6,812");
+  assert.equal(m.body, "TSLA −6.3%、NVDA +5.4%；名單占漲幅 40%");
   assert.equal(dailySummary(snap({ index: { close: 1, changePts: null, returnPct: null } as never })), null);
 });
 
 test("收盤摘要：SPX 來源不一致時標題附未核對", () => {
   const s = snap();
   s.index.check.status = "mismatch";
-  assert.equal(dailySummary(s)!.title, "S&P 500 10/23 收盤 +0.85%（未核對）");
+  assert.equal(dailySummary(s)!.title, "S&P 500 +0.85% · 6,812（未核對）");
 });
 
 test("收盤摘要：名單任一列來源不一致時在占比內標未核對", () => {
   const s = snap();
   s.mag7[0].check = "mismatch";
-  assert.equal(dailySummary(s)!.title, "S&P 500 10/23 收盤 +0.85%");
-  assert.equal(dailySummary(s)!.body, "6,812.34（+57.40 點） · VIX 15.2 · 名單 +23.1 點（40%，未核對） · NVDA +30.1");
+  assert.equal(dailySummary(s)!.title, "S&P 500 +0.85% · 6,812");
+  assert.equal(dailySummary(s)!.body, "TSLA −6.3%、NVDA +5.4%；名單占漲幅 40%（未核對）");
 });
 
 test("收盤摘要：名單來源不一致且沒有占比時仍標未核對", () => {
   const s = snap();
   s.mag7[2].check = "mismatch";
   s.mag7Total.shareOfMovePct = null;
-  assert.equal(dailySummary(s)!.body, "6,812.34（+57.40 點） · VIX 15.2 · 名單 +23.1 點（未核對） · NVDA +30.1");
+  assert.equal(dailySummary(s)!.body, "TSLA −6.3%、NVDA +5.4%；名單走高（未核對）");
+});
+
+test("占比：指數漲跌不到 0.05% 不算（12/9 指數 +0.99 點時名單占比曾印出 −2310%）", () => {
+  const quality = { missing: [], mismatches: [], pendingChecks: [], expectedSession: true, notes: [] };
+  const flat = snap({ quality, index: { close: 7258.07, changePts: 0.99, returnPct: 0.01, prevClose: 7257.08, check: { status: "match" } } as never });
+  const members = flat.mag7.map((r) => ({ key: r.key, tickers: r.tickers }));
+  assert.equal(viewForMembers(flat, members).mag7Total.shareOfMovePct, null);
+  assert.notEqual(viewForMembers(snap({ quality } as never), members).mag7Total.shareOfMovePct, null);
+});
+
+test("收盤摘要：有門檻時列出全部超過門檻的並標大漲大跌，取代另一則大漲大跌推播", () => {
+  assert.equal(dailySummary(snap(), 5)!.body, "TSLA −6.3%、NVDA +5.4% 大漲大跌；名單占漲幅 40%");
+  assert.equal(dailySummary(snap(), 6)!.body, "TSLA −6.3% 大跌；名單占漲幅 40%");
+  assert.equal(dailySummary(snap(), 10)!.body, "TSLA −6.3%、NVDA +5.4%；名單占漲幅 40%");
+});
+
+test("收盤摘要：名單反向時說逆勢，占比超過 100% 時不印百分比", () => {
+  const s = snap();
+  s.mag7Total.contributionPts = -22.9;
+  s.mag7Total.shareOfMovePct = -39.9;
+  assert.match(dailySummary(s)!.body, /；名單逆勢下跌$/);
+  s.mag7Total.contributionPts = 80;
+  s.mag7Total.shareOfMovePct = 139.4;
+  assert.match(dailySummary(s)!.body, /；名單貢獻超過全部漲幅$/);
 });
 
 test("大漲大跌：只列超過門檻的，依幅度排序", () => {
@@ -115,7 +139,11 @@ test("事件提醒：只提名單上的財報與總經事件，標出盤前盤�
     { date: "2026-10-29", kind: "earnings", symbol: "AAPL", title: "Apple 財報", detail: null, status: "scheduled" },
   ];
   const m = eventReminder("2026-10-28", events, ["MSFT", "META", "AAPL"])!;
-  assert.equal(m.body, "Microsoft 財報（盤後）、FOMC 利率決議（10/27–28）、Meta 財報（推估）、Apple 財報（預期）");
+  assert.equal(m.title, "今晚美股事件");
+  assert.equal(m.body, "明晨盤後 Microsoft 財報、明晨 02:00 FOMC 利率決議（10/27–28）、Meta 財報（推估）、Apple 財報（預期）");
+  // 冬令：美東 08:30 是台灣 21:30。
+  const cpi = eventReminder("2026-12-10", [{ date: "2026-12-10", kind: "macro", symbol: null, title: "CPI", detail: "美東 08:30 公布；勞工統計局（BLS）", status: "scheduled" }], [])!;
+  assert.equal(cpi.body, "今晚 21:30 CPI");
   assert.equal(eventReminder("2026-10-30", events, ["MSFT"]), null);
 });
 

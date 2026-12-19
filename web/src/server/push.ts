@@ -235,11 +235,10 @@ export async function notifyClose(db: D1Database, cfg: ApnsConfig | null, budget
     const prefs = await loadPrefs(db, r.userId);
     const view = viewForMembers(latest.data, await loadWatchlist(db, r.listKey));
     const out: PushMessage[] = [];
-    if (prefs.daily) {
-      const m = dailySummary(view);
-      if (m) out.push(m);
-    }
-    if (prefs.moves) {
+    // 收盤摘要已含大漲大跌（有開的話），不再另發一則；沒開摘要才單獨發大漲大跌。
+    const daily = prefs.daily ? dailySummary(view, prefs.moves ? prefs.moveThresholdPct : null) : null;
+    if (daily) out.push(daily);
+    else if (prefs.moves) {
       const m = bigMoves(view, prefs.moveThresholdPct);
       if (m) out.push(m);
     }

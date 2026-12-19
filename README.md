@@ -56,6 +56,9 @@ npx void secret put APNS_PRIVATE_KEY < AuthKey_<Key ID>.p8
 # 刪除帳號時撤銷 Apple 登入授權：開了 Sign in with Apple 的 .p8（APNs 那把加開也行，Team ID 共用 APNS_TEAM_ID）
 printf '<Key ID>' | npx void secret put SIWA_KEY_ID
 npx void secret put SIWA_PRIVATE_KEY < AuthKey_<Key ID>.p8
+# Nasdaq 經 ttnas 的 nasdaq-relay 轉送（Worker 直連會被擋）；token 在 1Password Agent vault「market-observatory nasdaq-relay token」
+printf 'https://nasdaq-relay.audichuang.app' | npx void secret put NASDAQ_RELAY_URL
+op read -n 'op://Agent/market-observatory nasdaq-relay token/password' | npx void secret put NASDAQ_RELAY_TOKEN
 ```
 
 - APNs 金鑰（Sandbox & Production、Team Scoped）只能下載一次，備份在 1Password `Agent` vault。

@@ -1,5 +1,6 @@
 import { defineScheduled } from "void";
 import { SCHEDULES, runJobs } from "../src/server/jobs.ts";
+import { setNasdaqRelay } from "../src/lib/sources/nasdaq.ts";
 import { apnsConfig } from "../src/server/push.ts";
 
 // Retry at UTC 02:00 (Taipei 10:00), after the observed Cboe CSV update at UTC 01:11.
@@ -8,5 +9,6 @@ import { apnsConfig } from "../src/server/push.ts";
 export const cron = "0 2 * * TUE-SAT";
 
 export default defineScheduled(async (controller, env) => {
+  setNasdaqRelay(env);
   await runJobs(env.DB, `cron ${controller.cron}`, SCHEDULES["retry"], undefined, { push: apnsConfig(env) });
 });

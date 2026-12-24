@@ -91,6 +91,12 @@ node scripts/ai-batch.ts push translate
 
 改了腳本或排程後要驗證時，`orca automations run` 手動觸發不會跑 precheck，agent 會讀到上一次留下的 `tasks.md`，把舊的那批重新寫一次。所以要先自己跑一次 `pull`，有待辦時再手動觸發。
 
+排程提示詞的最後一步要讓 session 自己關掉，新增或改寫提示詞時保留它：Orca 每個排程固定留著最近 3 輪的 terminal，沒有設定可關，排程的額外參數也不收 `--settings`，掛不了 Stop hook。延遲 60 秒是等回合結束、Orca 記下結果；前面有指令失敗就不執行這一步，留著 session 查原因。
+
+```sh
+nohup sh -c 'sleep 60; "$HOME/.agents/bin/orca-sub" terminal close --terminal "$ORCA_TERMINAL_HANDLE"' >/dev/null 2>&1 &
+```
+
 ## Cloudflare 方案與請求額度
 
 帳號是 Workers Paid（$5／月）：每次 Worker 執行的外部子請求上限預設 10,000（免費方案只有 50），外部請求不計費；同時等待回應的連線兩種方案都是 6 個。Cron Trigger 免費方案最多 5 組，所以抓價、補抓、核對、權重＋日曆、新聞拆成五個 cron 檔；資料庫寫入一律「一次查詢＋分塊 batch」，查詢次數不隨標的數量增加。

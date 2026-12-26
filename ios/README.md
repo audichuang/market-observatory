@@ -55,7 +55,7 @@ xcrun simctl push <UDID> com.audichuang.observatory payload.json
 scripts/testflight.sh            # archive → 匯出（發佈簽章）→ 上傳；build 號用時間 yyyymmddHHMM
 ```
 
-- 簽章與上傳用 team 層級的 App Store Connect API key（`~/.appstoreconnect/private_keys/AuthKey_PSZ89WD7LP.p8`，備份在 1Password `Agent` vault），Xcode 自動簽章會自己建或更新描述檔。
+- 簽章與上傳用 team 層級的 App Store Connect API key（`~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8`，備份在 1Password `Agent` vault；key ID 與 issuer ID 讀 `~/.asc/config.json`，或用 `ASC_KEY_ID`／`ASC_ISSUER_ID` 指定，不寫進這個公開 repo），Xcode 自動簽章會自己建或更新描述檔。
 - 匯出時 `aps-environment` 會從 development 換成 production（archive 本身是開發簽章，這是正常的）；App 的 Release 版向後端註冊 `production` 環境。
 - 腳本會把 `/usr/bin` 排到 PATH 最前面：Homebrew 的 rsync 3.x 會讓 Xcode 打包 IPA 失敗（`exportArchive Copy failed`）。
 - App Store Connect：App「市場觀測室」（Apple ID 6826800828）。TestFlight 內部群組「自己」設成所有 build 自動開放，內部測試不用審核；處理完約 5～15 分鐘。

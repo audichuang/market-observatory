@@ -8,8 +8,11 @@ cd "${0:A:h}/.."
 # Xcode 打包 IPA 會呼叫 rsync，預期是系統的 /usr/bin/rsync；PATH 裡有 Homebrew 的 rsync 3.x 時會失敗（"exportArchive Copy failed"）。
 export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 
-KEY_ID="${ASC_KEY_ID:-PSZ89WD7LP}"
-ISSUER_ID="${ASC_ISSUER_ID:-c2cf053c-9890-472f-98d6-4515cd7e47e8}"
+# repo 是公開的，key ID 與 issuer ID 不寫在這裡：沒給環境變數就讀 asc CLI 的設定檔。
+asc_config() { plutil -extract "$1" raw -expect string "$HOME/.asc/config.json" 2>/dev/null || true; }
+KEY_ID="${ASC_KEY_ID:-$(asc_config key_id)}"
+ISSUER_ID="${ASC_ISSUER_ID:-$(asc_config issuer_id)}"
+[[ -n "$KEY_ID" && -n "$ISSUER_ID" ]] || { echo "缺 App Store Connect 的 key ID 或 issuer ID：設 ASC_KEY_ID／ASC_ISSUER_ID，或先用 asc auth login --bypass-keychain 登入"; exit 1; }
 KEY_PATH="${ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_${KEY_ID}.p8}"
 BUILD="${BUILD_NUMBER:-$(date +%Y%m%d%H%M)}"
 OUT="build/testflight-${BUILD}"
